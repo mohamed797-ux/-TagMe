@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MEGO QR App</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f2f2f2; }
+    .page { display: none; padding: 20px; }
+    .active { display: block; }
+    .card { background: #fff; margin: 20px auto; padding: 20px; border-radius: 12px; width: 95%; max-width: 450px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); text-align: center; }
+    input, button { margin: 10px 0; padding: 12px; width: 90%; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; }
+    button { background: #007BFF; color: #fff; cursor: pointer; transition: 0.3s; }
+    button:hover { background: #0056b3; }
+    #preview { margin-top: 15px; max-width: 100%; }
+    #reader { margin: 10px auto; }
+    @media (max-width: 600px){
+      .card { width: 100%; padding: 15px; }
+      input, button { font-size: 14px; padding: 10px; }
+    }
+  </style>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+</head>
+<body>
+
+  <!-- صفحة العميل -->
+  <div id="clientPage" class="page active">
+    <div class="card">
+      <h2>امسح كود المنتج</h2>
+      <button onclick="startScanner()">تشغيل الكاميرا</button>
+      <div id="reader" style="width:100%; max-width:350px;"></div>
+      <p>أو</p>
+      <input type="file" id="qrFile" accept="image/*" onchange="scanFromFile(event)">
+      <p id="scanResult"></p>
+      <button onclick="goToMerchant()">دخول كتاجر</button>
+    </div>
+  </div>
+
+  <!-- صفحة تسجيل التاجر -->
+  <div id="signupPage" class="page">
+    <div class="card">
+      <h2>تسجيل حساب تاجر</h2>
+      <input type="text" id="newUsername" placeholder="اسم المستخدم">
+      <input type="password" id="newPassword" placeholder="كلمة المرور">
+      <button onclick="signup()">تسجيل</button>
+      <p id="signupMsg" style="color:red"></p>
+    </div>
+  </div>
+
+  <!-- صفحة تسجيل الدخول -->
+  <div id="loginPage" class="page">
+    <div class="card">
+      <h2>تسجيل الدخول</h2>
+      <input type="text" id="username" placeholder="اسم المستخدم">
+      <input type="password" id="password" placeholder="كلمة المرور">
+      <button onclick="login()">دخول</button>
+      <button onclick="resetAccount()" style="background:#dc3545;">إعادة تعيين الحساب</button>
+      <p id="loginMsg" style="color:red"></p>
+    </div>
+  </div>
+
+  <!-- صفحة لوحة التاجر -->
+  <div id="merchantPage" class="page">
+    <div class="card">
+      <h2>لوحة التاجر</h2>
+      <input type="text" id="prodId" placeholder="كود المنتج">
+      <input type="text" id="prodName" placeholder="اسم المنتج">
+      <input type="text" id="prodSize" placeholder="المقاس">
+      <input type="text" id="prodPrice" placeholder="السعر">
+      <button onclick="generateQR()">توليد QR</button>
+      <canvas id="preview"></canvas>
+      <br>
+      <button id="downloadBtn" style="display:none;" onclick="downloadQR()">تحميل QR</button>
+      <br>
+      <button onclick="logout()">خروج</button>
+    </div>
+  </div>
+
+  <script>
+    let scannerInstance = null;
+
+    window.onload = function(){
+      let loggedIn = localStorage.getItem("loggedIn");
+      if(loggedIn === "true"){
+        showPage('merchantPage');
+      } else {
+        showPage('clientPage');
+      }
+    }
+
+    function goToMerchant(){
+      let user = localStorage.getItem("username");
+      let pass = localStorage.getItem("password");
+      if(user && pass){
+        showPage('loginPage');
+      } else {
+        showPage('signupPage');
+      }
+    }
+
+    function signup(){
+      let u = document.getElementById('newUsername').value;
+      let p = document.getElementById('newPassword').value;
+      if(u && p){
+        localStorage.setItem("username", u);
+        localStorage.setItem("password", p);
+        localStorage.setItem("loggedIn", "true");
+        showPage('merchantPage');
+      } else {
+        document.getElementById('signupMsg').innerText = "ادخل جميع البيانات";
+      }
+    }
+
+    function login(){
+      let u = document.getElementById('username').value;
+      let p = document.getElementById('password').value;
+      if(u === localStorage.getItem("username") && p === localStorage.getItem("password")){
+        localStorage.setItem("loggedIn", "true");
+        showPage('merchantPage');
+      } else {
+        document.getElementById('loginMsg').innerText = "بيانات غير صحيحة";
+      }
+    }
+
+    function logout(){
+      localStorage.setItem("loggedIn", "false");
+      showPage('clientPage');
+    }
+
+    function resetAccount(){
+      localStorage.removeItem("username");
+      localStorage.removeItem("password");
+      localStorage.removeItem("loggedIn");
+      showPage('signupPage');
+    }
+
+    function showPage(id){
+      document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function generateQR(){
+      let id = document.getElementById('prodId').value;
+      let name = document.getElementById('prodName').value;
+      let size = document.getElementById('prodSize').value;
+      let price = document.getElementById('prodPrice').value;
+      let data = {id, name, size, price};
+      let canvas = document.getElementById('preview');
+      QRCode.toCanvas(canvas, JSON.stringify(data), function (error) {
+        if (error) console.error(error);
+        else document.getElementById('downloadBtn').style.display = 'inline-block';
+      });
+    }
+
+    function downloadQR(){
+      let canvas = document.getElementById('preview');
+      let link = document.createElement('a');
+      link.download = 'product_qr.png';
+      link.href = canvas.toDataURL();
+      link.click();
+    }
+
+    function startScanner(){
+      if(scannerInstance){
+        scannerInstance.stop();
+      }
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+        scannerInstance = new Html5Qrcode("reader");
+        scannerInstance.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (decodedText) => {
+          document.getElementById('scanResult').innerText = decodedText;
+          scannerInstance.stop();
+        }).catch(err => {
+          document.getElementById('scanResult').innerText = "خطأ في تشغيل الكاميرا";
+        });
+      } else {
+        document.getElementById('scanResult').innerText = "الكاميرا غير مدعومة في هذا الجهاز";
+      }
+    }
+
+    function scanFromFile(e){
+      let file = e.target.files[0];
+      if (!file) return;
+      let html5Qr = new Html5Qrcode("reader");
+      html5Qr.scanFile(file, true).then(decodedText => {
+        document.getElementById('scanResult').innerText = decodedText;
+      }).catch(err => {
+        document.getElementById('scanResult').innerText = "فشل قراءة الكود";
+      });
+    }
+  </script>
+</body>
+</html>
